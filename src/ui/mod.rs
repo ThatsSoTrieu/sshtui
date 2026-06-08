@@ -195,7 +195,12 @@ fn draw_hosts(f: &mut Frame, app: &App, area: Rect) {
         .iter()
         .map(|h| {
             let fav = if h.favorite { "★" } else { " " };
-            let identity = short_path(&h.identity);
+            let (identity, ident_default) = identity_display(&h.identity, &app.keys);
+            let ident_cell = if ident_default {
+                Cell::from(identity).style(theme::dim())
+            } else {
+                Cell::from(identity)
+            };
             let used = h.last_used.map(relative_age).unwrap_or_else(|| "—".into());
             let host_disp = if h.proxy.is_empty() {
                 h.hostname.clone()
@@ -207,7 +212,7 @@ fn draw_hosts(f: &mut Frame, app: &App, area: Rect) {
                 Cell::from(h.alias.clone()),
                 Cell::from(host_disp),
                 Cell::from(h.user.clone()),
-                Cell::from(identity),
+                ident_cell,
                 Cell::from(used).style(theme::dim()),
             ])
         })
@@ -480,6 +485,26 @@ fn centered(area: Rect, width: u16, height: u16) -> Rect {
 /// Shorten `~/.ssh/id_ed25519_hermes_tunnel` style paths for table display.
 fn short_path(p: &str) -> String {
     p.rsplit('/').next().unwrap_or(p).to_string()
+}
+
+/// How to show a host's identity: the key *type* (ed25519/rsa/…) when the
+/// `IdentityFile` resolves to one of the discovered keys, the filename as a
+/// fallback, or a dim "default" when no key is pinned. The bool is true for the
+/// "default" case so the caller can dim it.
+fn identity_display(identity: &str, keys: &[crate::keys::KeyInfo]) -> (String, bool) {
+    if identity.trim().is_empty() {
+        return ("default".to_string(), true);
+    }
+    let expanded = crate::keys::expand_tilde(identity);
+    if let Some(k) = keys
+        .iter()
+        .find(|k| crate::keys::expand_tilde(&k.path.to_string_lossy()) == expanded)
+    {
+        if !k.kind.is_empty() {
+            return (k.kind.to_lowercase(), false);
+        }
+    }
+    (short_path(identity), false)
 }
 
 /// Trim a `SHA256:...` fingerprint to keep tables tidy.
