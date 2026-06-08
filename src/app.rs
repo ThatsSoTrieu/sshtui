@@ -495,6 +495,12 @@ impl App {
             self.status = "Filename is required".into();
             return;
         }
+        // Nudge: the field is pre-filled with `id_<type>_`; ask for a purpose
+        // rather than generating a key literally named `id_ed25519_`.
+        if name.ends_with('_') {
+            self.status = "Add a purpose after the prefix (e.g. id_ed25519_pihole)".into();
+            return;
+        }
         // Bare names land in ~/.ssh; anything with a slash or ~ is taken as-is.
         let path = if name.contains('/') || name.starts_with('~') {
             name.to_string()
@@ -719,18 +725,37 @@ impl KeyGenForm {
     fn new() -> Self {
         // A sensible default comment of user@host.
         let comment = default_comment();
+        let kind = KeyType::Ed25519;
         KeyGenForm {
-            kind: KeyType::Ed25519,
-            filename: String::new(),
+            kind,
+            // Pre-fill the recommended prefix so the user only types the purpose,
+            // e.g. `id_ed25519_` -> `id_ed25519_pihole`.
+            filename: Self::prefix_for(kind),
             comment,
-            field: 0,
+            // Start on the Filename field: type defaults to ed25519, so the
+            // purpose is the thing you usually need to type.
+            field: 1,
         }
+    }
+
+    /// The `id_<type>_` filename prefix for a key type.
+    fn prefix_for(kind: KeyType) -> String {
+        format!("id_{}_", kind.file_token())
     }
 
     fn cycle_kind(&mut self) {
         let all = KeyType::all();
         let idx = all.iter().position(|k| *k == self.kind).unwrap_or(0);
+        let old_prefix = Self::prefix_for(self.kind);
         self.kind = all[(idx + 1) % all.len()];
+        let new_prefix = Self::prefix_for(self.kind);
+        // Swap the prefix in place, preserving whatever purpose was typed. Leave
+        // a custom filename (one not using the recommended prefix) untouched.
+        if let Some(purpose) = self.filename.strip_prefix(&old_prefix) {
+            self.filename = format!("{new_prefix}{purpose}");
+        } else if self.filename.is_empty() {
+            self.filename = new_prefix;
+        }
     }
 
     pub fn value(&self, idx: usize) -> String {

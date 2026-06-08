@@ -146,6 +146,15 @@ impl KeyType {
         [KeyType::Ed25519, KeyType::Rsa4096, KeyType::Ecdsa]
     }
 
+    /// Short token used in default key filenames (`id_<token>_<purpose>`).
+    pub fn file_token(self) -> &'static str {
+        match self {
+            KeyType::Ed25519 => "ed25519",
+            KeyType::Rsa4096 => "rsa",
+            KeyType::Ecdsa => "ecdsa",
+        }
+    }
+
     fn keygen_args(self, comment: &str, path: &str) -> Vec<String> {
         let mut args: Vec<String> = Vec::new();
         match self {
