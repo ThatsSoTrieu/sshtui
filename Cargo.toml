@@ -1,0 +1,19 @@
+[package]
+name = "sshtui"
+version = "0.1.0"
+edition = "2021"
+description = "A focused TUI for connecting to SSH hosts and managing SSH keys"
+license = "MIT"
+
+[dependencies]
+ratatui = "0.29"
+crossterm = "0.28"
+anyhow = "1"
+dirs = "5"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+fuzzy-matcher = "0.3"
+
+[profile.release]
+strip = true
+lto = true
