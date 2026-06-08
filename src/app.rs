@@ -25,8 +25,15 @@ pub enum View {
 /// The main loop drains this, suspends the TUI, runs it, then resumes.
 pub enum PendingAction {
     Connect(String),
-    CopyId { pub_path: String, alias: String },
-    GenerateKey { kind: KeyType, comment: String, path: String },
+    CopyId {
+        pub_path: String,
+        alias: String,
+    },
+    GenerateKey {
+        kind: KeyType,
+        comment: String,
+        path: String,
+    },
     AgentAdd(PathBuf),
 }
 
@@ -56,6 +63,8 @@ pub struct App {
     pub status: String,
     pub should_quit: bool,
     pub pending: Option<PendingAction>,
+    /// A host form set aside while a sub-picker (e.g. IdentityFile) is open.
+    pub parked_form: Option<HostForm>,
 }
 
 impl App {
@@ -76,6 +85,7 @@ impl App {
             status: "? for help".to_string(),
             should_quit: false,
             pending: None,
+            parked_form: None,
         };
         app.reload_hosts();
         app.reload_keys();
@@ -159,7 +169,7 @@ impl App {
                 matcher.fuzzy_match(&hay, &self.filter).map(|s| (s, h))
             })
             .collect();
-        scored.sort_by(|a, b| b.0.cmp(&a.0));
+        scored.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
         scored.into_iter().map(|(_, h)| h).collect()
     }
 
@@ -257,6 +267,11 @@ impl App {
         let View::HostForm(form) = &mut self.view else {
             return;
         };
+        // Ctrl+K: pick the IdentityFile from discovered keys.
+        if matches!(key.code, KeyCode::Char('k')) && key.modifiers.contains(KeyModifiers::CONTROL) {
+            self.pick_identity_for_form();
+            return;
+        }
         match key.code {
             KeyCode::Esc => self.view = View::Hosts,
             KeyCode::Tab | KeyCode::Down => form.field = (form.field + 1) % HostForm::FIELDS,
@@ -326,11 +341,18 @@ impl App {
             return;
         };
         match key.code {
-            KeyCode::Esc => self.view = picker.return_view(),
-            KeyCode::Down | KeyCode::Char('j') => {
-                if picker.sel + 1 < picker.items.len() {
-                    picker.sel += 1;
+            KeyCode::Esc => {
+                if matches!(picker.purpose, PickerPurpose::IdentityForForm) {
+                    self.view = match self.parked_form.take() {
+                        Some(form) => View::HostForm(form),
+                        None => View::Hosts,
+                    };
+                } else {
+                    self.view = picker.return_view();
                 }
+            }
+            KeyCode::Down | KeyCode::Char('j') if picker.sel + 1 < picker.items.len() => {
+                picker.sel += 1;
             }
             KeyCode::Up | KeyCode::Char('k') => {
                 picker.sel = picker.sel.saturating_sub(1);
@@ -528,6 +550,30 @@ impl App {
         });
     }
 
+    fn pick_identity_for_form(&mut self) {
+        if self.keys.is_empty() {
+            self.status = "No keys in ~/.ssh to pick from".into();
+            return;
+        }
+        // Park the in-progress form while the picker is open.
+        if let View::HostForm(form) = std::mem::replace(&mut self.view, View::Hosts) {
+            self.parked_form = Some(form);
+        } else {
+            return;
+        }
+        let items: Vec<String> = self
+            .keys
+            .iter()
+            .map(|k| format!("{}  [{}]", k.name, k.kind))
+            .collect();
+        self.view = View::Picker(Picker {
+            title: "Pick IdentityFile".into(),
+            items,
+            sel: 0,
+            purpose: PickerPurpose::IdentityForForm,
+        });
+    }
+
     fn pick_host_for_key(&mut self) {
         let Some(key) = self.selected_key() else {
             return;
@@ -568,6 +614,18 @@ impl App {
                     });
                 }
                 self.view = View::Keys;
+            }
+            PickerPurpose::IdentityForForm => {
+                let sel = picker.sel;
+                let key_path = self.keys.get(sel).map(|k| k.path.clone());
+                match (self.parked_form.take(), key_path) {
+                    (Some(mut form), Some(path)) => {
+                        form.identity = keys::tildify(&path.to_string_lossy());
+                        form.field = 4; // IdentityFile field
+                        self.view = View::HostForm(form);
+                    }
+                    _ => self.view = View::Hosts,
+                }
             }
         }
     }
@@ -734,6 +792,8 @@ impl Picker {
         match self.purpose {
             PickerPurpose::KeyForHost { .. } => View::Hosts,
             PickerPurpose::HostForKey { .. } => View::Keys,
+            // IdentityForForm cancellation is handled before this is called.
+            PickerPurpose::IdentityForForm => View::Hosts,
         }
     }
 
@@ -744,8 +804,14 @@ impl Picker {
 }
 
 pub enum PickerPurpose {
-    KeyForHost { alias: String },
-    HostForKey { pub_path: String },
+    KeyForHost {
+        alias: String,
+    },
+    HostForKey {
+        pub_path: String,
+    },
+    /// Choosing a key to fill the IdentityFile field of a parked host form.
+    IdentityForForm,
 }
 
 #[cfg(test)]
@@ -819,6 +885,34 @@ mod tests {
     }
 
     #[test]
+    fn identity_picker_parks_and_restores_form() {
+        let mut app = test_app();
+        app.on_key(key('a')); // open form
+        for c in "pickbox".chars() {
+            app.on_key(key(c));
+        }
+        // Ctrl+K opens the identity picker (if any keys exist in ~/.ssh).
+        app.on_key(KeyEvent::new(KeyCode::Char('k'), KeyModifiers::CONTROL));
+        if app.keys.is_empty() {
+            // No keys to pick from: form stays, nothing parked.
+            assert!(matches!(app.view, View::HostForm(_)));
+            return;
+        }
+        assert!(matches!(app.view, View::Picker(_)));
+        assert!(app.parked_form.is_some());
+        // Select the first key -> form restored with identity filled.
+        app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE));
+        match &app.view {
+            View::HostForm(form) => {
+                assert_eq!(form.alias, "pickbox"); // preserved
+                assert!(!form.identity.is_empty()); // filled
+            }
+            _ => panic!("expected form restored"),
+        }
+        assert!(app.parked_form.is_none());
+    }
+
+    #[test]
     fn add_host_form_writes_config_with_backup() {
         // Unique config path so this test doesn't race the shared fixture.
         let cfg = std::env::temp_dir().join("sshtui_addtest_config");
@@ -841,10 +935,12 @@ mod tests {
         assert!(written.contains("Host newbox"), "got:\n{written}");
         assert!(written.contains("HostName 1.2.3.4"));
         assert!(written.contains("Host existing")); // untouched
-        // Backup of the pre-save contents exists.
+                                                    // Backup of the pre-save contents exists.
         let bak = cfg.with_file_name("sshtui_addtest_config.bak");
         assert!(bak.exists());
-        assert!(std::fs::read_to_string(&bak).unwrap().contains("old.example"));
+        assert!(std::fs::read_to_string(&bak)
+            .unwrap()
+            .contains("old.example"));
 
         let _ = std::fs::remove_file(&cfg);
         let _ = std::fs::remove_file(&bak);

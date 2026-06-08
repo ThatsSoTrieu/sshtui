@@ -10,9 +10,7 @@ pub const DANGER: Color = Color::Red;
 pub const OK: Color = Color::Green;
 
 pub fn title() -> Style {
-    Style::default()
-        .fg(ACCENT)
-        .add_modifier(Modifier::BOLD)
+    Style::default().fg(ACCENT).add_modifier(Modifier::BOLD)
 }
 
 pub fn selected() -> Style {
@@ -23,9 +21,7 @@ pub fn selected() -> Style {
 }
 
 pub fn header() -> Style {
-    Style::default()
-        .fg(ACCENT_ALT)
-        .add_modifier(Modifier::BOLD)
+    Style::default().fg(ACCENT_ALT).add_modifier(Modifier::BOLD)
 }
 
 pub fn dim() -> Style {

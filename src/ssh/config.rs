@@ -107,8 +107,8 @@ impl SshConfig {
                     items.push(ConfigItem::Host(block));
                 }
                 let value = trimmed
-                    .splitn(2, char::is_whitespace)
-                    .nth(1)
+                    .split_once(char::is_whitespace)
+                    .map(|x| x.1)
                     .unwrap_or("")
                     .trim();
                 let patterns = value
@@ -398,7 +398,11 @@ Host other
     #[test]
     fn upsert_edits_only_target_block() {
         let mut cfg = SshConfig::parse(SAMPLE);
-        let mut block = cfg.hosts().find(|h| h.alias() == "hermes-mac").unwrap().clone();
+        let mut block = cfg
+            .hosts()
+            .find(|h| h.alias() == "hermes-mac")
+            .unwrap()
+            .clone();
         block.set("User", "newuser");
         cfg.upsert_host(block);
         let rendered = cfg.render();

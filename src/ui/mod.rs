@@ -5,9 +5,7 @@ mod theme;
 use ratatui::layout::{Constraint, Flex, Layout, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{
-    Block, Borders, Cell, Clear, Paragraph, Row, Table, TableState, Wrap,
-};
+use ratatui::widgets::{Block, Borders, Cell, Clear, Paragraph, Row, Table, TableState, Wrap};
 use ratatui::Frame;
 
 use crate::app::{App, Confirm, HostForm, KeyGenForm, Picker, View};
@@ -66,8 +64,16 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
         || matches!(&app.view, View::Confirm(c) if c.is_key())
         || matches!(&app.view, View::Picker(p) if p.over_keys());
 
-    let hosts_style = if on_keys { theme::dim() } else { theme::selected() };
-    let keys_style = if on_keys { theme::selected() } else { theme::dim() };
+    let hosts_style = if on_keys {
+        theme::dim()
+    } else {
+        theme::selected()
+    };
+    let keys_style = if on_keys {
+        theme::selected()
+    } else {
+        theme::dim()
+    };
 
     let mut spans = vec![
         Span::styled(" sshtui ", theme::title()),
@@ -93,17 +99,14 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
     let hints = match &app.view {
         View::Hosts => "Enter connect · a add · e edit · d del · c copy-key · f fav · / filter · Tab keys · ? help · q quit",
         View::Keys => "g gen · d del · c copy-to-host · Space agent · Tab hosts · r reload · ? help · q quit",
-        View::HostForm(_) => "Tab/↑↓ field · type to edit · Ctrl+Enter save · Esc cancel",
+        View::HostForm(_) => "Tab/↑↓ field · Ctrl+K pick key · Ctrl+Enter save · Esc cancel",
         View::KeyGen(_) => "↑↓ field · ←→/Space type · type to edit · Enter generate · Esc cancel",
         View::Confirm(_) => "y/Enter confirm · any other key cancel",
         View::Picker(_) => "↑↓ choose · Enter select · Esc cancel",
         View::Help => "any key to close",
     };
     let line = Line::from(vec![
-        Span::styled(
-            format!(" {} ", app.status),
-            Style::default().fg(theme::OK),
-        ),
+        Span::styled(format!(" {} ", app.status), Style::default().fg(theme::OK)),
         Span::styled(format!("· {hints}"), theme::dim()),
     ]);
     f.render_widget(Paragraph::new(line), area);
@@ -127,25 +130,19 @@ fn draw_hosts(f: &mut Frame, app: &App, area: Rect) {
         } else {
             "No hosts match the filter."
         };
-        f.render_widget(
-            Paragraph::new(msg).style(theme::dim()).block(block),
-            area,
-        );
+        f.render_widget(Paragraph::new(msg).style(theme::dim()).block(block), area);
         return;
     }
 
-    let header = Row::new(["", "ALIAS", "HOSTNAME", "USER", "IDENTITY", "USED"])
-        .style(theme::header());
+    let header =
+        Row::new(["", "ALIAS", "HOSTNAME", "USER", "IDENTITY", "USED"]).style(theme::header());
 
     let rows: Vec<Row> = rows_data
         .iter()
         .map(|h| {
             let fav = if h.favorite { "★" } else { " " };
             let identity = short_path(&h.identity);
-            let used = h
-                .last_used
-                .map(relative_age)
-                .unwrap_or_else(|| "—".into());
+            let used = h.last_used.map(relative_age).unwrap_or_else(|| "—".into());
             let host_disp = if h.proxy.is_empty() {
                 h.hostname.clone()
             } else {
@@ -267,7 +264,11 @@ fn draw_host_form(f: &mut Frame, form: &HostForm, area: Rect) {
 
     let mut lines: Vec<Line> = Vec::new();
     for i in 0..HostForm::FIELDS {
-        lines.push(field_line(HostForm::LABELS[i], form.value(i), i == form.field));
+        lines.push(field_line(
+            HostForm::LABELS[i],
+            form.value(i),
+            i == form.field,
+        ));
     }
     let para = Paragraph::new(lines).block(
         Block::default()
@@ -315,13 +316,18 @@ fn draw_confirm(f: &mut Frame, c: &Confirm, area: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(theme::DANGER))
-            .title(Span::styled(" Confirm ", Style::default().fg(theme::DANGER))),
+            .title(Span::styled(
+                " Confirm ",
+                Style::default().fg(theme::DANGER),
+            )),
     );
     f.render_widget(para, popup);
 }
 
 fn draw_picker(f: &mut Frame, p: &Picker, area: Rect) {
-    let height = (p.items.len() as u16 + 4).min(area.height.saturating_sub(2)).max(5);
+    let height = (p.items.len() as u16 + 4)
+        .min(area.height.saturating_sub(2))
+        .max(5);
     let popup = centered(area, 60, height);
     f.render_widget(Clear, popup);
 
@@ -348,12 +354,13 @@ fn draw_picker(f: &mut Frame, p: &Picker, area: Rect) {
 }
 
 fn draw_help(f: &mut Frame, area: Rect) {
-    let popup = centered(area, 64, 20);
+    let popup = centered(area, 66, 22);
     f.render_widget(Clear, popup);
     let lines = vec![
         Line::from(Span::styled("Hosts", theme::header())),
         Line::from("  ↑/↓ or j/k   move          Enter   connect (ssh <alias>)"),
         Line::from("  a            add host       e       edit host"),
+        Line::from("               (in form: Ctrl+K picks IdentityFile from your keys)"),
         Line::from("  d            delete host    c       copy a key to host"),
         Line::from("  f            favourite      /       fuzzy filter"),
         Line::from(""),

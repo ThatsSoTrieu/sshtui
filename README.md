@@ -21,9 +21,13 @@ outside the tool too.
 ## Install
 
 ```sh
-cargo install --path .
-# or symlink the debug/release binary into your PATH
+make install      # cargo install into ~/.cargo/bin
+make local        # build release + symlink into ~/.local/bin
+make static       # fully static musl binary (needs the musl target)
 ```
+
+`make` (or `cargo build --release`) on its own just builds the binary at
+`target/release/sshtui`.
 
 ## Usage
 
@@ -39,6 +43,7 @@ sshtui --version
 |---|---|---|
 | Hosts | `Enter` | connect (`ssh <alias>`) |
 | Hosts | `a` / `e` / `d` | add / edit / delete host |
+| Host form | `Ctrl+K` | pick IdentityFile from your keys |
 | Hosts | `c` | copy a key to this host |
 | Hosts | `f` | toggle favourite |
 | Hosts | `/` | fuzzy filter |

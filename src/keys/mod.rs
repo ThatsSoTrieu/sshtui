@@ -185,6 +185,22 @@ pub fn delete(info: &KeyInfo) -> io::Result<()> {
     Ok(())
 }
 
+/// Replace a leading home-directory prefix with `~` for portable config values.
+pub fn tildify(path: &str) -> String {
+    if let Some(home) = dirs::home_dir() {
+        let home = home.to_string_lossy();
+        if let Some(rest) = path.strip_prefix(home.as_ref()) {
+            let rest = rest.trim_start_matches('/');
+            return if rest.is_empty() {
+                "~".to_string()
+            } else {
+                format!("~/{rest}")
+            };
+        }
+    }
+    path.to_string()
+}
+
 /// Expand a leading `~` to the home directory.
 pub fn expand_tilde(path: &str) -> String {
     if let Some(rest) = path.strip_prefix("~/") {
@@ -206,10 +222,7 @@ mod tests {
     #[test]
     fn keygen_args_ed25519() {
         let args = KeyType::Ed25519.keygen_args("me@host", "/tmp/k");
-        assert_eq!(
-            args,
-            vec!["-t", "ed25519", "-C", "me@host", "-f", "/tmp/k"]
-        );
+        assert_eq!(args, vec!["-t", "ed25519", "-C", "me@host", "-f", "/tmp/k"]);
     }
 
     #[test]
