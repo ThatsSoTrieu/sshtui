@@ -4,7 +4,9 @@ use ratatui::style::{Color, Modifier, Style};
 
 pub const ACCENT: Color = Color::Cyan;
 pub const ACCENT_ALT: Color = Color::Magenta;
-pub const DIM: Color = Color::DarkGray;
+// Gray (ANSI 7), not DarkGray (ANSI 8): many terminal themes render "bright
+// black" too close to the background, making dim text/borders invisible.
+pub const DIM: Color = Color::Gray;
 pub const WARN: Color = Color::Yellow;
 pub const DANGER: Color = Color::Red;
 pub const OK: Color = Color::Green;
