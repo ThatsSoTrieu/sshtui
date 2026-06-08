@@ -489,11 +489,11 @@ fn short_path(p: &str) -> String {
 
 /// How to show a host's identity: the key *type* (ed25519/rsa/…) when the
 /// `IdentityFile` resolves to one of the discovered keys, the filename as a
-/// fallback, or a dim "default" when no key is pinned. The bool is true for the
-/// "default" case so the caller can dim it.
+/// fallback, or a dim "password" when no key is pinned (ssh would fall back to
+/// password auth). The bool is true for the no-key case so the caller can dim it.
 fn identity_display(identity: &str, keys: &[crate::keys::KeyInfo]) -> (String, bool) {
     if identity.trim().is_empty() {
-        return ("default".to_string(), true);
+        return ("password".to_string(), true);
     }
     let expanded = crate::keys::expand_tilde(identity);
     if let Some(k) = keys
