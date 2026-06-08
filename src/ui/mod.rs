@@ -8,7 +8,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Cell, Clear, Paragraph, Row, Table, TableState, Wrap};
 use ratatui::Frame;
 
-use crate::app::{App, Confirm, HostForm, KeyGenForm, Picker, View};
+use crate::app::{App, Confirm, HostForm, InfoModal, KeyGenForm, Picker, View};
 use crate::state::relative_age;
 
 pub fn draw(f: &mut Frame, app: &App) {
@@ -44,6 +44,10 @@ pub fn draw(f: &mut Frame, app: &App) {
             draw_hosts(f, app, content);
             draw_help(f, outer[0]);
         }
+        View::Info(info) => {
+            draw_keys(f, app, content);
+            draw_info(f, info, outer[0]);
+        }
     }
 
     draw_footer(f, app, outer[1]);
@@ -61,6 +65,7 @@ fn draw_keys_or_hosts_bg(f: &mut Frame, app: &App, area: Rect, keys: bool) {
 fn on_keys_section(app: &App) -> bool {
     matches!(app.view, View::Keys)
         || matches!(&app.view, View::KeyGen(_))
+        || matches!(&app.view, View::Info(_))
         || matches!(&app.view, View::Confirm(c) if c.is_key())
         || matches!(&app.view, View::Picker(p) if p.over_keys())
 }
@@ -136,6 +141,7 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
         View::Confirm(_) => &[("y", "yes"), ("Esc", "no")],
         View::Picker(_) => &[("↑↓", "choose"), ("↵", "select"), ("Esc", "cancel")],
         View::Help => &[("any key", "close")],
+        View::Info(_) => &[("any key", "close")],
     };
 
     let key_style = Style::default()
@@ -447,6 +453,22 @@ fn draw_help(f: &mut Frame, area: Rect) {
             .borders(Borders::ALL)
             .border_style(Style::default().fg(theme::ACCENT))
             .title(Span::styled(" Help ", theme::header())),
+    );
+    f.render_widget(para, popup);
+}
+
+fn draw_info(f: &mut Frame, info: &InfoModal, area: Rect) {
+    let height = (info.lines.len() as u16 + 2)
+        .min(area.height.saturating_sub(2))
+        .max(5);
+    let popup = centered(area, 68, height);
+    f.render_widget(Clear, popup);
+    let lines: Vec<Line> = info.lines.iter().map(|l| Line::from(l.clone())).collect();
+    let para = Paragraph::new(lines).wrap(Wrap { trim: false }).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(theme::OK))
+            .title(Span::styled(info.title.clone(), theme::header())),
     );
     f.render_widget(para, popup);
 }

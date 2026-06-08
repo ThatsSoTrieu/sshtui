@@ -19,6 +19,14 @@ pub enum View {
     Confirm(Confirm),
     Picker(Picker),
     Help,
+    /// A dismissible informational panel (e.g. post-keygen next steps).
+    Info(InfoModal),
+}
+
+/// A simple titled, dismissible message panel.
+pub struct InfoModal {
+    pub title: String,
+    pub lines: Vec<String>,
 }
 
 /// A side-effect the UI cannot perform while the alternate screen is active.
@@ -154,6 +162,44 @@ impl App {
         }
     }
 
+    /// Select the key whose private path matches `path` (used after generating
+    /// a key so it's highlighted when the next-steps panel is dismissed).
+    pub fn select_key_by_path(&mut self, path: &str) {
+        let target = keys::expand_tilde(path);
+        if let Some(idx) = self
+            .keys
+            .iter()
+            .position(|k| keys::expand_tilde(&k.path.to_string_lossy()) == target)
+        {
+            self.key_sel = idx;
+        }
+    }
+
+    /// Show the post-generation next-steps panel for a key at `path`.
+    pub fn show_key_next_steps(&mut self, path: &str) {
+        let name = std::path::Path::new(path)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or(path)
+            .to_string();
+        self.view = View::Info(InfoModal {
+            title: " Key generated — next steps ".to_string(),
+            lines: vec![
+                format!("Created {name} (+ {name}.pub) in ~/.ssh."),
+                String::new(),
+                "The key does nothing until it's on the server and a host uses it:".to_string(),
+                String::new(),
+                "  1.  c       copy it to a server (ssh-copy-id; asks for the".to_string(),
+                "              server password once if that's how you log in)".to_string(),
+                "  2.  e       edit that host, Ctrl+K to set it as IdentityFile".to_string(),
+                "  3.  Space   load it into ssh-agent (optional, for passphrases)".to_string(),
+                "  4.  Enter   connect to the host — now key-based".to_string(),
+                String::new(),
+                "Press any key to dismiss.".to_string(),
+            ],
+        });
+    }
+
     // ---- filtered views ------------------------------------------------
 
     pub fn filtered_hosts(&self) -> Vec<&HostRow> {
@@ -198,6 +244,9 @@ impl App {
             View::Picker(_) => self.handle_picker_key(key),
             View::Help => {
                 self.view = View::Hosts;
+            }
+            View::Info(_) => {
+                self.view = View::Keys;
             }
         }
     }
@@ -878,6 +927,25 @@ mod tests {
     fn dump_layout() {
         let app = test_app();
         let backend = TestBackend::new(78, 16);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
+        let buf = terminal.backend().buffer();
+        println!();
+        for y in 0..buf.area.height {
+            let mut line = String::new();
+            for x in 0..buf.area.width {
+                line.push_str(buf[(x, y)].symbol());
+            }
+            println!("{line}");
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn dump_next_steps() {
+        let mut app = test_app();
+        app.show_key_next_steps("/home/u/.ssh/id_ed25519_pihole");
+        let backend = TestBackend::new(80, 18);
         let mut terminal = Terminal::new(backend).unwrap();
         terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
         let buf = terminal.backend().buffer();

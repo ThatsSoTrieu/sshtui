@@ -77,13 +77,18 @@ fn dispatch(action: PendingAction, app: &mut App) {
             kind,
             comment,
             path,
-        } => {
-            match keys::generate(kind, &comment, &path) {
-                Ok(r) if r.success => app.status = format!("Generated key at {path}"),
-                _ => app.status = "Key generation cancelled".into(),
+        } => match keys::generate(kind, &comment, &path) {
+            Ok(r) if r.success => {
+                app.reload_keys();
+                app.select_key_by_path(&path);
+                app.show_key_next_steps(&path);
+                app.status = format!("Generated {path}");
             }
-            app.reload_keys();
-        }
+            _ => {
+                app.reload_keys();
+                app.status = "Key generation cancelled".into();
+            }
+        },
         PendingAction::AgentAdd(path) => {
             let _ = keys::agent::add(&path);
             app.reload_keys();
