@@ -150,7 +150,7 @@ fn draw_hosts(f: &mut Frame, app: &App, area: Rect) {
     }
 
     let header =
-        Row::new(["", "ALIAS", "HOSTNAME", "USER", "IDENTITY", "USED"]).style(theme::header());
+        Row::new(["", "ALIAS", "HOSTNAME/IP", "USER", "IDENTITY", "USED"]).style(theme::header());
 
     let rows: Vec<Row> = rows_data
         .iter()
