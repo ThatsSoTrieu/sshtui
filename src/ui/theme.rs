@@ -14,10 +14,10 @@ pub fn title() -> Style {
 }
 
 pub fn selected() -> Style {
-    // Reverse video + bold for a selection bar that stays readable on every
-    // terminal palette (a fixed accent background can wash out on themes where
-    // ANSI cyan is dark).
-    Style::default().add_modifier(Modifier::REVERSED | Modifier::BOLD)
+    Style::default()
+        .bg(ACCENT)
+        .fg(Color::Black)
+        .add_modifier(Modifier::BOLD)
 }
 
 pub fn header() -> Style {
