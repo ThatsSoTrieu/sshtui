@@ -14,10 +14,10 @@ pub fn title() -> Style {
 }
 
 pub fn selected() -> Style {
-    Style::default()
-        .bg(ACCENT)
-        .fg(Color::Black)
-        .add_modifier(Modifier::BOLD)
+    // Reverse video + bold for a selection bar that stays readable on every
+    // terminal palette (a fixed accent background can wash out on themes where
+    // ANSI cyan is dark).
+    Style::default().add_modifier(Modifier::REVERSED | Modifier::BOLD)
 }
 
 pub fn header() -> Style {
@@ -29,9 +29,14 @@ pub fn dim() -> Style {
 }
 
 pub fn field_active() -> Style {
-    Style::default().fg(Color::Black).bg(ACCENT)
+    // Reverse video instead of hard-coded fg/bg: guarantees contrast on any
+    // terminal palette (some themes render ANSI "black"/"cyan" with too little
+    // contrast, which made typed text invisible).
+    Style::default().add_modifier(Modifier::REVERSED)
 }
 
 pub fn field_inactive() -> Style {
-    Style::default().fg(Color::White)
+    // Use the terminal's default foreground so it's readable on light or dark
+    // themes alike.
+    Style::default()
 }

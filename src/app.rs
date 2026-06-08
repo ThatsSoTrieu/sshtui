@@ -867,6 +867,32 @@ mod tests {
     }
 
     #[test]
+    #[ignore]
+    fn dump_form() {
+        let mut app = test_app();
+        app.on_key(key('a'));
+        for c in "myserver".chars() {
+            app.on_key(key(c));
+        }
+        app.on_key(KeyEvent::new(KeyCode::Tab, KeyModifiers::NONE));
+        for c in "10.0.0.99".chars() {
+            app.on_key(key(c));
+        }
+        let backend = TestBackend::new(78, 16);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
+        let buf = terminal.backend().buffer();
+        println!();
+        for y in 0..buf.area.height {
+            let mut line = String::new();
+            for x in 0..buf.area.width {
+                line.push_str(buf[(x, y)].symbol());
+            }
+            println!("|{line}|");
+        }
+    }
+
+    #[test]
     fn renders_all_views_without_panic() {
         let mut app = test_app();
         render(&app); // hosts
