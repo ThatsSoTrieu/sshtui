@@ -213,13 +213,15 @@ fn draw_hosts(f: &mut Frame, app: &App, area: Rect) {
         })
         .collect();
 
+    // Fixed columns get exact widths; the text columns share the remainder via
+    // Fill so nothing (esp. the trailing USED column) gets clipped.
     let widths = [
-        Constraint::Length(2),
-        Constraint::Percentage(22),
-        Constraint::Percentage(30),
-        Constraint::Percentage(14),
-        Constraint::Percentage(24),
-        Constraint::Length(6),
+        Constraint::Length(2), // favourite star
+        Constraint::Fill(2),   // ALIAS
+        Constraint::Fill(3),   // HOSTNAME/IP
+        Constraint::Fill(2),   // USER
+        Constraint::Fill(3),   // IDENTITY
+        Constraint::Length(7), // USED
     ];
     let table = Table::new(rows, widths)
         .header(header)
@@ -288,12 +290,12 @@ fn draw_keys(f: &mut Frame, app: &App, area: Rect) {
         .collect();
 
     let widths = [
-        Constraint::Percentage(24),
-        Constraint::Length(8),
-        Constraint::Length(5),
-        Constraint::Length(6),
-        Constraint::Percentage(22),
-        Constraint::Percentage(30),
+        Constraint::Fill(3),   // NAME
+        Constraint::Length(8), // TYPE
+        Constraint::Length(5), // BITS
+        Constraint::Length(6), // AGENT
+        Constraint::Fill(2),   // USED BY
+        Constraint::Fill(4),   // FINGERPRINT
     ];
     let table = Table::new(rows, widths)
         .header(header)

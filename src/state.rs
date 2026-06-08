@@ -82,7 +82,7 @@ impl State {
     }
 }
 
-/// Format a unix timestamp as a short relative age (e.g. `3d`, `2h`, `just now`).
+/// Format a unix timestamp as a short relative age (e.g. `3d`, `2h`, `now`).
 pub fn relative_age(secs: u64) -> String {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -90,7 +90,7 @@ pub fn relative_age(secs: u64) -> String {
         .unwrap_or(secs);
     let delta = now.saturating_sub(secs);
     match delta {
-        0..=59 => "just now".to_string(),
+        0..=59 => "now".to_string(),
         60..=3599 => format!("{}m", delta / 60),
         3600..=86399 => format!("{}h", delta / 3600),
         86400..=2591999 => format!("{}d", delta / 86400),
