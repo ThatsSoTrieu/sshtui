@@ -648,7 +648,7 @@ impl HostForm {
     pub const FIELDS: usize = 6;
     pub const LABELS: [&'static str; 6] = [
         "Alias",
-        "HostName",
+        "HostName/IP",
         "User",
         "Port",
         "IdentityFile",
