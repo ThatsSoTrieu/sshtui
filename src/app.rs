@@ -124,11 +124,11 @@ impl App {
                 favorite: self.state.is_favorite(h.alias()),
             })
             .collect();
+        // Favourites pinned on top, then alphabetical by alias (case-insensitive).
         rows.sort_by(|a, b| {
             b.favorite
                 .cmp(&a.favorite)
-                .then(b.last_used.cmp(&a.last_used))
-                .then(a.alias.cmp(&b.alias))
+                .then_with(|| a.alias.to_lowercase().cmp(&b.alias.to_lowercase()))
         });
         self.hosts = rows;
         self.clamp_selection();
