@@ -408,7 +408,14 @@ fn draw_help(f: &mut Frame, area: Rect) {
 // ---- helpers -----------------------------------------------------------
 
 fn field_line(label: &str, value: &str, active: bool) -> Line<'static> {
-    let label_span = Span::styled(format!(" {label:>13}: "), theme::dim());
+    // Labels use the terminal's default foreground (always readable); the
+    // focused field's label is highlighted so you can tell which one you're in.
+    let label_style = if active {
+        theme::header()
+    } else {
+        Style::default()
+    };
+    let label_span = Span::styled(format!(" {label:>13}: "), label_style);
     let value_span = if active {
         Span::styled(format!("{value}\u{2588}"), theme::field_active())
     } else {
