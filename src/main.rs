@@ -25,6 +25,10 @@ fn main() -> io::Result<()> {
                 println!("sshtui {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
+            "-l" | "--list" => {
+                list_hosts();
+                return Ok(());
+            }
             _ => {}
         }
     }
@@ -88,10 +92,23 @@ fn dispatch(action: PendingAction, app: &mut App) {
     }
 }
 
+/// Print host aliases from the config (non-interactive; handy for scripting and
+/// as a quick sanity check that parsing works against the real config).
+fn list_hosts() {
+    let app = App::new(ssh::config_path());
+    for host in &app.hosts {
+        if host.hostname.is_empty() {
+            println!("{}", host.alias);
+        } else {
+            println!("{}\t{}", host.alias, host.hostname);
+        }
+    }
+}
+
 fn print_help() {
     println!(
         "sshtui {} — connect to SSH hosts and manage SSH keys\n\n\
-         USAGE:\n    sshtui            launch the TUI\n    sshtui --version\n    sshtui --help\n\n\
+         USAGE:\n    sshtui            launch the TUI\n    sshtui --list     print host aliases and exit\n    sshtui --version\n    sshtui --help\n\n\
          ENV:\n    SSHTUI_CONFIG     path to ssh config (default ~/.ssh/config)\n    \
          SSHTUI_STATE      path to state file (default ~/.config/sshtui/state.toml)\n\n\
          Inside the app press ? for the keybinding reference.",
