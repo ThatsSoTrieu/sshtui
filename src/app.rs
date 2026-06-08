@@ -8,7 +8,7 @@ use fuzzy_matcher::FuzzyMatcher;
 
 use crate::keys::{self, KeyInfo, KeyType};
 use crate::ssh::config::{HostBlock, SshConfig};
-use crate::state::State;
+use crate::state::{SortMode, State};
 
 /// Top-level / modal view currently shown.
 pub enum View {
@@ -124,10 +124,17 @@ impl App {
                 favorite: self.state.is_favorite(h.alias()),
             })
             .collect();
-        // Favourites pinned on top, then alphabetical by alias (case-insensitive).
+        // Favourites pinned on top, then by the active sort mode. Alias is the
+        // final tiebreak so order is always deterministic.
+        let sort = self.state.sort;
         rows.sort_by(|a, b| {
+            let primary = match sort {
+                SortMode::Alias => std::cmp::Ordering::Equal,
+                SortMode::Host => host_cmp(&a.hostname, &b.hostname),
+            };
             b.favorite
                 .cmp(&a.favorite)
+                .then(primary)
                 .then_with(|| a.alias.to_lowercase().cmp(&b.alias.to_lowercase()))
         });
         self.hosts = rows;
@@ -284,6 +291,7 @@ impl App {
             KeyCode::Char('d') => self.confirm_delete_host(),
             KeyCode::Char('c') => self.pick_key_for_host(),
             KeyCode::Char('f') => self.toggle_favorite(),
+            KeyCode::Char('s') => self.cycle_sort(),
             KeyCode::Char('r') => {
                 self.reload_config();
                 self.reload_keys();
@@ -443,6 +451,13 @@ impl App {
             self.state.toggle_favorite(&alias);
             self.reload_hosts();
         }
+    }
+
+    fn cycle_sort(&mut self) {
+        self.state.sort = self.state.sort.next();
+        self.state.save();
+        self.reload_hosts();
+        self.status = format!("Sort: {}", self.state.sort.label());
     }
 
     fn edit_selected_host(&mut self) {
@@ -836,6 +851,16 @@ fn default_comment() -> String {
     }
 }
 
+/// Compare two HostName values: numerically when both parse as IP addresses
+/// (so 10.0.0.2 sorts before 10.0.0.11), otherwise case-insensitive string order.
+fn host_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    use std::net::IpAddr;
+    match (a.trim().parse::<IpAddr>(), b.trim().parse::<IpAddr>()) {
+        (Ok(ia), Ok(ib)) => ia.cmp(&ib),
+        _ => a.to_lowercase().cmp(&b.to_lowercase()),
+    }
+}
+
 #[derive(Clone)]
 pub enum ConfirmAction {
     DeleteHost(String),
@@ -1014,6 +1039,27 @@ mod tests {
         let filtered = app.filtered_hosts();
         assert!(filtered.iter().any(|h| h.alias == "web1"));
         assert!(!filtered.iter().any(|h| h.alias == "bastion"));
+    }
+
+    #[test]
+    fn cycle_sort_orders_by_host_ip_numerically() {
+        // Fixture: bastion=bastion.example.com, web1=10.0.0.11. Add a numeric
+        // check by relying on host_cmp directly for IP ordering.
+        assert_eq!(host_cmp("10.0.0.2", "10.0.0.11"), std::cmp::Ordering::Less);
+        assert_eq!(
+            host_cmp("10.0.0.11", "10.0.0.2"),
+            std::cmp::Ordering::Greater
+        );
+
+        let mut app = test_app();
+        // Default sort is alias: bastion before web1.
+        let first = app.hosts.first().map(|h| h.alias.clone());
+        assert_eq!(first.as_deref(), Some("bastion"));
+        // Cycle to host/ip sort and back.
+        app.on_key(key('s'));
+        assert_eq!(app.state.sort, SortMode::Host);
+        app.on_key(key('s'));
+        assert_eq!(app.state.sort, SortMode::Alias);
     }
 
     #[test]

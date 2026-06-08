@@ -8,6 +8,35 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+/// How the Hosts list is ordered (favourites are always pinned on top first).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SortMode {
+    /// Alphabetical by alias.
+    #[default]
+    Alias,
+    /// By HostName/IP (numeric when both are IP addresses).
+    Host,
+}
+
+impl SortMode {
+    /// The next mode in the cycle.
+    pub fn next(self) -> Self {
+        match self {
+            SortMode::Alias => SortMode::Host,
+            SortMode::Host => SortMode::Alias,
+        }
+    }
+
+    /// Short label for the UI.
+    pub fn label(self) -> &'static str {
+        match self {
+            SortMode::Alias => "alias",
+            SortMode::Host => "host/ip",
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct State {
     /// alias -> unix seconds of last successful connect.
@@ -16,6 +45,9 @@ pub struct State {
     /// favourite aliases (sorted to the top of the host list).
     #[serde(default)]
     pub favorites: Vec<String>,
+    /// Current host-list sort order.
+    #[serde(default)]
+    pub sort: SortMode,
 }
 
 impl State {

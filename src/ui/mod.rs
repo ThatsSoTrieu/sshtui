@@ -116,6 +116,7 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
             ("e", "edit"),
             ("d", "delete"),
             ("f", "fav"),
+            ("s", "sort"),
             ("?", "more"),
             ("q", "quit"),
         ],
@@ -166,10 +167,10 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
 
 fn draw_hosts(f: &mut Frame, app: &App, area: Rect) {
     let rows_data = app.filtered_hosts();
-    let mut title = vec![Span::styled(
-        format!(" Hosts ({}) ", rows_data.len()),
-        theme::header(),
-    )];
+    let mut title = vec![
+        Span::styled(format!(" Hosts ({}) ", rows_data.len()), theme::header()),
+        Span::styled(format!("· sort: {} ", app.state.sort.label()), theme::dim()),
+    ];
     if app.filtering || !app.filter.is_empty() {
         title.push(Span::styled(
             format!("/{} ", app.filter),
@@ -421,7 +422,7 @@ fn draw_picker(f: &mut Frame, p: &Picker, area: Rect) {
 }
 
 fn draw_help(f: &mut Frame, area: Rect) {
-    let popup = centered(area, 66, 22);
+    let popup = centered(area, 66, 24);
     f.render_widget(Clear, popup);
     let lines = vec![
         Line::from(Span::styled("Hosts", theme::header())),
@@ -430,6 +431,7 @@ fn draw_help(f: &mut Frame, area: Rect) {
         Line::from("               (in form: Ctrl+K picks IdentityFile from your keys)"),
         Line::from("  d            delete host    c       copy a key to host"),
         Line::from("  f            favourite      /       fuzzy filter"),
+        Line::from("  s            cycle sort (alias / host-ip)"),
         Line::from(""),
         Line::from(Span::styled("Keys", theme::header())),
         Line::from("  g            generate       d       delete keypair"),
