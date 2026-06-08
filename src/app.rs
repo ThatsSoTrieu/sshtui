@@ -82,7 +82,7 @@ impl App {
             key_sel: 0,
             filter: String::new(),
             filtering: false,
-            status: "? for help".to_string(),
+            status: String::new(),
             should_quit: false,
             pending: None,
             parked_form: None,

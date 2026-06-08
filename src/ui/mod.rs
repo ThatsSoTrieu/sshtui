@@ -3,7 +3,7 @@
 mod theme;
 
 use ratatui::layout::{Constraint, Flex, Layout, Rect};
-use ratatui::style::Style;
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Cell, Clear, Paragraph, Row, Table, TableState, Wrap};
 use ratatui::Frame;
@@ -101,20 +101,65 @@ fn draw_sidebar(f: &mut Frame, app: &App, area: Rect) {
 }
 
 fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
-    let hints = match &app.view {
-        View::Hosts => "Enter connect · a add · e edit · d del · c copy-key · f fav · / filter · Tab keys · ? help · q quit",
-        View::Keys => "g gen · d del · c copy-to-host · Space agent · Tab hosts · r reload · ? help · q quit",
-        View::HostForm(_) => "Tab/↑↓ field · Ctrl+K pick key · Ctrl+Enter save · Esc cancel",
-        View::KeyGen(_) => "↑↓ field · ←→/Space type · type to edit · Enter generate · Esc cancel",
-        View::Confirm(_) => "y/Enter confirm · any other key cancel",
-        View::Picker(_) => "↑↓ choose · Enter select · Esc cancel",
-        View::Help => "any key to close",
+    // (key, description) pairs for the current view. The key is highlighted in
+    // the accent colour and the description uses the default fg, so the whole
+    // bar stays readable on any terminal theme.
+    let pairs: &[(&str, &str)] = match &app.view {
+        View::Hosts => &[
+            ("↵", "connect"),
+            ("a", "add"),
+            ("e", "edit"),
+            ("d", "delete"),
+            ("c", "copy key"),
+            ("f", "fav"),
+            ("/", "filter"),
+            ("Tab", "keys"),
+            ("?", "help"),
+            ("q", "quit"),
+        ],
+        View::Keys => &[
+            ("g", "generate"),
+            ("d", "delete"),
+            ("c", "copy to host"),
+            ("Spc", "agent"),
+            ("Tab", "hosts"),
+            ("r", "reload"),
+            ("?", "help"),
+            ("q", "quit"),
+        ],
+        View::HostForm(_) => &[
+            ("Tab", "next field"),
+            ("^K", "pick key"),
+            ("^↵", "save"),
+            ("Esc", "cancel"),
+        ],
+        View::KeyGen(_) => &[
+            ("Tab", "next field"),
+            ("←→", "type"),
+            ("↵", "generate"),
+            ("Esc", "cancel"),
+        ],
+        View::Confirm(_) => &[("y", "yes"), ("Esc", "no")],
+        View::Picker(_) => &[("↑↓", "choose"), ("↵", "select"), ("Esc", "cancel")],
+        View::Help => &[("any key", "close")],
     };
-    let line = Line::from(vec![
-        Span::styled(format!(" {} ", app.status), Style::default().fg(theme::OK)),
-        Span::styled(format!("· {hints}"), theme::dim()),
-    ]);
-    f.render_widget(Paragraph::new(line), area);
+
+    let key_style = Style::default()
+        .fg(theme::ACCENT)
+        .add_modifier(Modifier::BOLD);
+    let mut spans: Vec<Span> = Vec::new();
+    for (k, d) in pairs {
+        spans.push(Span::styled(format!(" {k} "), key_style));
+        spans.push(Span::raw(format!("{d} ")));
+    }
+    // Append any transient status message on the right.
+    if !app.status.is_empty() {
+        spans.push(Span::styled(
+            format!("  {}", app.status),
+            Style::default().fg(theme::OK),
+        ));
+    }
+    f.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
 // ---- hosts -------------------------------------------------------------
