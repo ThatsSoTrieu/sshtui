@@ -12,42 +12,41 @@ use crate::app::{App, Confirm, HostForm, KeyGenForm, Picker, View};
 use crate::state::relative_age;
 
 pub fn draw(f: &mut Frame, app: &App) {
-    let chunks = Layout::vertical([
-        Constraint::Length(1),
-        Constraint::Min(0),
-        Constraint::Length(1),
-    ])
-    .split(f.area());
+    // Outer: body + a one-line footer.
+    let outer = Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).split(f.area());
+    // Body: left nav rail + main content pane (servonaut-style).
+    let body = Layout::horizontal([Constraint::Length(14), Constraint::Min(0)]).split(outer[0]);
 
-    draw_header(f, app, chunks[0]);
+    draw_sidebar(f, app, body[0]);
 
-    // Body: draw the relevant base list, then any modal on top.
+    let content = body[1];
+    // Draw the relevant content pane, then any modal centred over the body.
     match &app.view {
-        View::Hosts => draw_hosts(f, app, chunks[1]),
-        View::Keys => draw_keys(f, app, chunks[1]),
+        View::Hosts => draw_hosts(f, app, content),
+        View::Keys => draw_keys(f, app, content),
         View::HostForm(form) => {
-            draw_hosts(f, app, chunks[1]);
-            draw_host_form(f, form, chunks[1]);
+            draw_hosts(f, app, content);
+            draw_host_form(f, form, outer[0]);
         }
         View::KeyGen(form) => {
-            draw_keys(f, app, chunks[1]);
-            draw_keygen(f, form, chunks[1]);
+            draw_keys(f, app, content);
+            draw_keygen(f, form, outer[0]);
         }
         View::Confirm(c) => {
-            draw_keys_or_hosts_bg(f, app, chunks[1], c.is_key());
-            draw_confirm(f, c, chunks[1]);
+            draw_keys_or_hosts_bg(f, app, content, c.is_key());
+            draw_confirm(f, c, outer[0]);
         }
         View::Picker(p) => {
-            draw_keys_or_hosts_bg(f, app, chunks[1], p.over_keys());
-            draw_picker(f, p, chunks[1]);
+            draw_keys_or_hosts_bg(f, app, content, p.over_keys());
+            draw_picker(f, p, outer[0]);
         }
         View::Help => {
-            draw_hosts(f, app, chunks[1]);
-            draw_help(f, chunks[1]);
+            draw_hosts(f, app, content);
+            draw_help(f, outer[0]);
         }
     }
 
-    draw_footer(f, app, chunks[2]);
+    draw_footer(f, app, outer[1]);
 }
 
 fn draw_keys_or_hosts_bg(f: &mut Frame, app: &App, area: Rect, keys: bool) {
@@ -58,41 +57,47 @@ fn draw_keys_or_hosts_bg(f: &mut Frame, app: &App, area: Rect, keys: bool) {
     }
 }
 
-fn draw_header(f: &mut Frame, app: &App, area: Rect) {
-    let on_keys = matches!(app.view, View::Keys)
+/// Returns whether the current view belongs to the Keys section.
+fn on_keys_section(app: &App) -> bool {
+    matches!(app.view, View::Keys)
         || matches!(&app.view, View::KeyGen(_))
         || matches!(&app.view, View::Confirm(c) if c.is_key())
-        || matches!(&app.view, View::Picker(p) if p.over_keys());
+        || matches!(&app.view, View::Picker(p) if p.over_keys())
+}
 
-    let hosts_style = if on_keys {
-        theme::dim()
-    } else {
-        theme::selected()
-    };
-    let keys_style = if on_keys {
-        theme::selected()
-    } else {
-        theme::dim()
+fn draw_sidebar(f: &mut Frame, app: &App, area: Rect) {
+    let on_keys = on_keys_section(app);
+    let inner = (area.width as usize).saturating_sub(2);
+
+    let nav_item = |marker: &str, label: &str, active: bool| -> Line<'static> {
+        let text = format!(" {marker} {label}");
+        let padded = format!("{text:<inner$}");
+        let style = if active {
+            theme::selected()
+        } else {
+            Style::default()
+        };
+        Line::from(Span::styled(padded, style))
     };
 
-    let mut spans = vec![
-        Span::styled(" sshtui ", theme::title()),
-        Span::raw(" "),
-        Span::styled(" Hosts ", hosts_style),
-        Span::raw(" "),
-        Span::styled(" Keys ", keys_style),
+    let lines = vec![
+        Line::from(""),
+        nav_item(if on_keys { " " } else { "\u{25b8}" }, "Hosts", !on_keys),
+        nav_item(if on_keys { "\u{25b8}" } else { " " }, "Keys", on_keys),
+        Line::from(""),
+        Line::from(Span::styled(
+            " \u{2500}\u{2500}\u{2500}\u{2500}\u{2500}\u{2500}",
+            theme::dim(),
+        )),
+        Line::from(Span::styled("  ? Help", theme::dim())),
+        Line::from(Span::styled("  q Quit", theme::dim())),
     ];
-    if app.filtering || !app.filter.is_empty() {
-        spans.push(Span::raw("   "));
-        spans.push(Span::styled(
-            format!("/{}", app.filter),
-            Style::default().fg(theme::WARN),
-        ));
-        if app.filtering {
-            spans.push(Span::styled("\u{2588}", Style::default().fg(theme::WARN)));
-        }
-    }
-    f.render_widget(Paragraph::new(Line::from(spans)), area);
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme::dim())
+        .title(Span::styled(" sshtui ", theme::title()));
+    f.render_widget(Paragraph::new(lines).block(block), area);
 }
 
 fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
@@ -116,13 +121,23 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
 
 fn draw_hosts(f: &mut Frame, app: &App, area: Rect) {
     let rows_data = app.filtered_hosts();
+    let mut title = vec![Span::styled(
+        format!(" Hosts ({}) ", rows_data.len()),
+        theme::header(),
+    )];
+    if app.filtering || !app.filter.is_empty() {
+        title.push(Span::styled(
+            format!("/{} ", app.filter),
+            Style::default().fg(theme::WARN),
+        ));
+        if app.filtering {
+            title.push(Span::styled("\u{2588} ", Style::default().fg(theme::WARN)));
+        }
+    }
     let block = Block::default()
         .borders(Borders::ALL)
         .border_style(theme::dim())
-        .title(Span::styled(
-            format!(" Hosts ({}) ", rows_data.len()),
-            theme::header(),
-        ));
+        .title(Line::from(title));
 
     if rows_data.is_empty() {
         let msg = if app.hosts.is_empty() {

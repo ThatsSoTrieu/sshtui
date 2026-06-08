@@ -846,6 +846,26 @@ mod tests {
         assert!(aliases.contains(&"web1".to_string()));
     }
 
+    /// Renders the hosts view to text and prints it. Run with:
+    ///   cargo test dump_layout -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn dump_layout() {
+        let app = test_app();
+        let backend = TestBackend::new(78, 16);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|f| crate::ui::draw(f, &app)).unwrap();
+        let buf = terminal.backend().buffer();
+        println!();
+        for y in 0..buf.area.height {
+            let mut line = String::new();
+            for x in 0..buf.area.width {
+                line.push_str(buf[(x, y)].symbol());
+            }
+            println!("{line}");
+        }
+    }
+
     #[test]
     fn renders_all_views_without_panic() {
         let mut app = test_app();
